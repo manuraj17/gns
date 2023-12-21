@@ -1,0 +1,266 @@
+package main
+
+import (
+	"bytes"
+	"encoding/binary"
+	// "encoding/hex"
+	"net"
+
+	"fmt"
+	"math/rand"
+	"strings"
+	"time"
+)
+
+const (
+	TYPE_A   = 1
+	CLASS_IN = 1
+)
+
+//	type DNSHeader struct {
+//		Id              int
+//		Flags           int
+//		Num_questions   int
+//		Num_answers     int
+//		Num_authorities int
+//		Num_additions   int
+//	}
+//
+//	func NewDNSHeader(id int, flags int, n_q int, n_an int, n_au int, n_ad int) DNSHeader {
+//		return DNSHeader{
+//			Id:              id,
+//			Flags:           flags,
+//			Num_questions:   n_q,
+//			Num_answers:     n_an,
+//			Num_authorities: n_au,
+//			Num_additions:   n_ad,
+//		}
+//	}
+type DNSQuestion struct {
+	Name   string
+	Type_  uint16
+	Class_ uint16
+}
+
+func (q *DNSQuestion) encodeName() ([]byte, error) {
+	// result := ""
+	// for _, j := range strings.Split(name, ".") {
+	// 	result += fmt.Sprintf("%d%s", len(j), j)
+	// }
+
+	// return result + "0"
+
+	var buffer bytes.Buffer
+
+	for _, label := range strings.Split(q.Name, ".") {
+		if len(label) > 63 {
+			return nil, fmt.Errorf("label %s is too long", label)
+		}
+
+		buffer.WriteByte(uint8(len(label)))
+		buffer.WriteString(label)
+	}
+
+	buffer.WriteByte(0)
+
+	return buffer.Bytes(), nil
+}
+
+func (q *DNSQuestion) encode() ([]byte, error) {
+	buf := new(bytes.Buffer)
+	err := binary.Write(buf, binary.BigEndian, [2]uint16{q.Type_, q.Class_})
+	if err != nil {
+		return nil, err
+	}
+	encodedName, err := q.encodeName()
+	check(err)
+	return append(encodedName, buf.Bytes()...), nil
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+type DNSHeader struct {
+	ID             uint16
+	Flags          uint16
+	NumQuestions   uint16
+	NumAdditionals uint16
+	NumAuthorities uint16
+	NumAnswers     uint16
+}
+
+func (h *DNSHeader) encode() ([]byte, error) {
+	buf := new(bytes.Buffer)
+	err := binary.Write(buf, binary.BigEndian, h)
+	if err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// func headerToBytes(header DNSHeader) ([]byte, error) {
+// 	buf := new(bytes.Buffer)
+// 	err := binary.Write(buf, binary.BigEndian, header)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	return buf.Bytes(), nil
+// }
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+// func questionToBytes(question DNSQuestion) ([]byte, error) {
+// 	buf := new(bytes.Buffer)
+// 	err := binary.Write(buf, binary.BigEndian, [2]uint16{question.Type_, question.Class_})
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	return append(question.Name, buf.Bytes()...), nil
+// }
+
+// func encodeDnsName(name string) string {
+// 	result := ""
+// 	for _, j := range strings.Split(name, ".") {
+// 		result += fmt.Sprintf("%d%s", len(j), j)
+// 	}
+
+// 	return result + "0"
+// }
+
+// func encodeDnsNameInBytes(name string) []byte {
+// 	output := encodeDnsName(name)
+// 	return []byte(output)
+// }
+
+// func randInt(min int, max int) int {
+// 	return min + rand.Intn(max-min)
+// }
+
+// def build_query(domain_name, record_type):
+//
+//	name = encode_dns_name(domain_name)
+//	id = random.randint(0, 65535)
+//	RECURSION_DESIRED = 1 << 8
+//	header = DNSHeader(id=id, num_questions=1, flags=RECURSION_DESIRED)
+//	question = DNSQuestion(name=name, type_=record_type, class_=CLASS_IN)
+//	return header_to_bytes(header) + question_to_bytes(question)
+//
+// func buildQuery(input string, record_type uint16) []byte {
+func buildQuery(domain string, qtype uint16) ([]byte, error) {
+	// encodedName := encodeDnsNameInBytes(input)
+	source := rand.NewSource(time.Now().UnixNano())
+	rng := rand.New(source)
+	rand.Seed(time.Now().UnixNano())
+	id := rng.Intn(65535) + 0
+
+	header := DNSHeader{
+		ID:             uint16(id),
+		Flags:          1 << 8,
+		NumQuestions:   1,
+		NumAdditionals: 0,
+		NumAuthorities: 0,
+		NumAnswers:     0,
+	}
+
+	question := DNSQuestion{
+		Name:   domain,
+		Type_:  qtype,
+		Class_: CLASS_IN,
+	}
+
+	headerBytes, err := header.encode()
+	check(err)
+
+	questionBytes, err := question.encode()
+	check(err)
+
+	return append(headerBytes, questionBytes...), nil
+	// recursion_desired := 1 << 8
+	// header := DNSHeader{ID: uint16(id), NumQuestions: 1, Flags: uint16(recursion_desired)}
+	// question := DNSQuestion{Name: encodedName, Type_: record_type, Class_: CLASS_IN}
+
+	// headerBytes, err := headerToBytes(header)
+	// check(err)
+
+	// questionBytes, err := questionToBytes(question)
+	// check(err)
+
+	// x := make([]byte, len(headerBytes)+len(questionBytes))
+
+	// x = append(x, headerBytes...)
+	// x = append(x, questionBytes...)
+
+	// return x
+	//
+	// rand.Seed(time.Now().UnixNano())
+
+	// buffer.WriteByte(0)
+
+	// binary.Write(&buffer, binary.BigEndian, qtype)
+	// binary.Write(&buffer, binary.BigEndian, uint16(CLASS_IN))
+
+	// return buffer.Bytes(), nil
+}
+
+func main() {
+	// header := DNSHeader{0x1314, 0, 1, 0, 0, 0}
+	// b, err := headerToBytes(header)
+	// if err != nil {
+	// 	fmt.Println("Error:", err)
+	// }
+	// fmt.Println(b)
+
+	// for _, byte := range b {
+	// 	fmt.Printf("\\x%02x", byte)
+	// }
+	// fmt.Println()
+	// input := "google.com"
+
+	// for _, byte := range encodeDnsNameInBytes(input) {
+	// 	fmt.Printf("\\x%02x", byte)
+	// }
+	// fmt.Println()
+
+	// 	import socket
+
+	// query = build_query("www.example.com", 1)
+
+	// # create a UDP socket
+	// # `socket.AF_INET` means that we're connecting to the internet
+	// #                  (as opposed to a Unix domain socket `AF_UNIX` for example)
+	// # `socket.SOCK_DGRAM` means "UDP"
+	// sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+	// # send our query to 8.8.8.8, port 53. Port 53 is the DNS port.
+	// sock.sendto(query, ("8.8.8.8", 53))
+
+	// # read the response. UDP DNS responses are usually less than 512 bytes
+	// # (see https://www.netmeister.org/blog/dns-size.html for MUCH more on that)
+	// # so reading 1024 bytes is enough
+	// response, _ = sock.recvfrom(1024)
+
+	UDPAddr, err := net.ResolveUDPAddr("udp", "8.8.8.8:53")
+	check(err)
+
+	conn, err := net.DialUDP("udp", nil, UDPAddr)
+	check(err)
+	defer conn.Close()
+
+	query, err := buildQuery("www.example.com", 1)
+	check(err)
+
+	_, err = conn.Write(query)
+	check(err)
+
+	buffer := make([]byte, 1024)
+	n, _, err := conn.ReadFromUDP(buffer)
+	check(err)
+
+	response := buffer[:n]
+
+	fmt.Println(response)
+}

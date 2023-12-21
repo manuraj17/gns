@@ -1,27 +1,31 @@
 package main
 
-import "testing"
-import "bytes"
+import (
+	"encoding/hex"
+	"fmt"
+	"testing"
+)
 
-func TestEncodeDnsName(t *testing.T) {
-  input := "google.com"
-  want := "6google3com0"
+// func TestEncodeDnsName(t *testing.T) {
+// 	input := "google.com"
+// 	want := "6google3com0"
 
-  got := encodeDnsName(input)
+// 	got := encodeDnsName(input)
 
-  if got != want {
-    t.Errorf("Got %s; Want %s", got, want)
-  }
-}
+// 	if got != want {
+// 		t.Errorf("Got %s; Want %s", got, want)
+// 	}
+// }
 
 func TestBuildQuery(t *testing.T) {
-  input := "example.com"
-  // want := "b'D\xcb\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01'"
-  want := []byte{1,2,3}
+	input := "www.example.com"
+	want := "3c5f0100000100000000000003777777076578616d706c6503636f6d0000010001"
 
-  got := buildQuery(input, 1)
+	got, _ := buildQuery(input, 1)
 
-  if !bytes.Equal(got, want) {
-    t.Errorf("Got %s; Want %s", got, want)
-  }
+	fmt.Println(hex.EncodeToString(got))
+	fmt.Println(want)
+	if hex.EncodeToString(got) != want {
+		t.Errorf("Got %s; Want %s", got, want)
+	}
 }
